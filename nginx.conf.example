@@ -1,0 +1,29 @@
+# Add these lines inside the server block of the site.
+# Change the fastcgi_pass line to match your PHP version.
+index index.php;
+error_page 403 /error-pages/403.html;
+error_page 404 /error-pages/404.html;
+error_page 500 502 /error-pages/500.html;
+client_max_body_size 64m;
+
+# Program files, settings and stored data are never served.
+location ~ ^/(?:app|config|cron|database|storage)(?:/|$) { return 403; }
+location ~ /\.(?!well-known/) { return 403; }
+location ~* (?:\.(?:sql|md|sh|flag|gz)|/VERSION|/LICENSE|/package-files\.txt|/nginx\.conf\.example)$ { return 403; }
+
+rewrite ^/announcements/([0-9]+)/[^/]+/?$ /announcements/index.php?id=$1 last;
+rewrite ^/knowledgebase/search/?$ /knowledgebase/index.php?action=search last;
+rewrite ^/knowledgebase/tag/([a-z0-9-]+)/?$ /knowledgebase/index.php?tag=$1 last;
+rewrite ^/knowledgebase/([0-9]+)/[^/]+\.html$ /knowledgebase/index.php?article=$1 last;
+rewrite ^/knowledgebase/([0-9]+)/[^/.]+/?$ /knowledgebase/index.php?category=$1 last;
+
+location / { try_files $uri $uri/ @hudsonbilling_admin; }
+location @hudsonbilling_admin { rewrite ^/[^/.]+/?$ /admin.php last; return 404; }
+
+location ~ \.php$ {
+    try_files $uri =404;
+    include fastcgi_params;
+    fastcgi_param SCRIPT_FILENAME $document_root$fastcgi_script_name;
+    fastcgi_read_timeout 300;
+    fastcgi_pass unix:/run/php/php8.3-fpm.sock;
+}

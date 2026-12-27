@@ -1,0 +1,67 @@
+/* Public pages use flat surfaces; account and admin styling is independent. */
+.public-storefront :is(.eyebrow,.mega-eyebrow,.plan-kicker,.demo-tutorial-eyebrow){display:none!important}
+.public-storefront :is(.hero,.page-hero,.grid-surface,.help-center-chat-hero,.free-plan-section,#ai-plans){background-image:none!important;background-color:var(--bg)}
+.public-storefront .chapter-card{background:var(--surface-2)}
+.public-storefront .cta{background:var(--accent)}
+.public-storefront .blog-hero::before{background:rgba(4,10,13,.72)}
+.public-storefront .website-section-example--construction>div{background:rgba(12,14,12,.82)}
+.public-storefront .brand-asset-preview--checker{background-image:none;background-color:#e8edef}
+.public-storefront .theme-toggle .theme-icon{background:#f6f7f7;border:1px solid #89969a!important;box-shadow:inset -9px 0 #394a50}
+[data-theme="light"] .public-storefront .theme-toggle .theme-icon{background:#394a50;box-shadow:inset -9px 0 #fff}
+.public-storefront .domains-card-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+.public-storefront .footer-grid{grid-template-columns:1.35fr repeat(4,minmax(0,1fr))}
+.public-storefront .public-ai-plan-grid{grid-template-columns:repeat(3,minmax(0,1fr))}
+@media(max-width:1000px){.public-storefront .footer-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.public-storefront .footer-brand{grid-column:1/-1}}
+@media(max-width:760px){.public-storefront .public-ai-plan-grid{grid-template-columns:1fr}}
+@media(max-width:600px){.public-storefront .domains-card-grid,.public-storefront .footer-grid{grid-template-columns:1fr}}
+
+/* Lead the homepage with the three primary offers. */
+.public-storefront .home-service-grid{grid-template-columns:repeat(3,minmax(0,1fr))}
+@media(max-width:1000px){.public-storefront .home-service-grid{grid-template-columns:1fr}}
+
+/* Prices: a compact introduction and four evenly organized plan cards. */
+.prices-page .product-hero{border:0}
+.prices-page .product-hero .product-hero__inner{padding-block:64px 38px}
+.prices-page .product-hero h1{font-size:clamp(2.75rem,5vw,4.5rem);line-height:1.08}
+.prices-page .product-hero .lead{max-width:640px;margin:18px auto 0;font-size:1.125rem;line-height:1.6}
+.prices-page .prices-plans-section{padding-block:8px 80px}
+.prices-page .prices-square-grid{max-width:1160px;grid-template-columns:repeat(2,minmax(0,1fr));gap:24px;align-items:stretch}
+.prices-page .prices-square-card{position:relative;display:flex;flex-direction:column;gap:20px;aspect-ratio:auto;min-width:0;padding:32px;border-radius:20px}
+.prices-page .prices-square-card .prices-card-heading{margin:0;gap:14px;align-items:center;min-height:48px}
+.prices-page .prices-square-card .prices-card-icon{flex:0 0 44px;width:44px;height:44px;border-radius:13px}
+.prices-page .prices-square-card .prices-card-heading h2{font-size:clamp(1.35rem,2vw,1.75rem);line-height:1.2;letter-spacing:-.025em}
+.prices-page .prices-square-card .prices-card-intro{min-height:52px;margin:0;font-size:1rem;line-height:1.6}
+.prices-page .prices-square-card .price-package-amount{justify-items:start;margin:0;min-height:92px}
+.prices-page .prices-square-card .price-package-amount strong{font-size:2.75rem;line-height:1.1}
+.prices-page .prices-square-card .price-package-amount span,.prices-page .prices-square-card .price-package-amount small{font-size:.875rem;line-height:1.5}
+.prices-feature-list{display:grid;gap:10px;padding:0;margin:0;list-style:none}
+.prices-feature-list li{display:flex;align-items:baseline;gap:12px;font-size:1rem;line-height:1.5;color:var(--muted)}
+.prices-feature-list i{flex:0 0 14px;color:var(--accent);font-size:.85rem}
+.prices-card-actions{display:grid;gap:12px;margin-top:auto}
+.prices-page .prices-square-card .price-package-button{margin:0;width:100%;min-height:50px;justify-content:center}
+.prices-page .prices-square-card .price-package-button.secondary{background:var(--surface-2);color:var(--text);box-shadow:inset 0 0 0 1px var(--line)}
+.prices-page .prices-square-card .price-package-button.secondary:hover{background:var(--bg)}
+.prices-page .prices-square-card .prices-details-link{justify-self:center;font-size:.875rem;line-height:1.6}
+.prices-legacy-anchor{position:absolute;top:0;scroll-margin-top:100px}
+@media(max-width:1100px){.prices-page .prices-square-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.prices-page .prices-square-card{aspect-ratio:auto;gap:18px;padding:26px}.prices-page .prices-square-card .prices-card-heading{min-height:58px}}
+@media(max-width:760px){.prices-page .prices-square-grid{grid-template-columns:1fr;max-width:600px}.prices-page .product-hero .product-hero__inner{padding-block:44px 30px}.prices-page .prices-plans-section{padding-bottom:56px}.prices-page .prices-square-card{gap:20px;padding:28px}.prices-page .prices-square-card .prices-card-heading{min-height:0}.prices-page .prices-square-card .prices-card-intro{min-height:0}.prices-page .prices-square-card .price-package-amount{min-height:0}.prices-card-actions{margin-top:4px}}
+@media(max-width:390px){.prices-page .prices-square-card{padding:24px}.prices-page .prices-square-card .prices-card-heading{align-items:flex-start;gap:12px}.prices-page .prices-square-card .prices-card-icon{flex-basis:38px;width:38px;height:38px}.prices-page .prices-square-card .prices-card-heading h2{font-size:1.3rem}}
+
+/* Builder plans share the Prices card treatment, with three balanced offers. */
+.builder-plans-page .builder-plan-grid{grid-template-columns:repeat(3,minmax(0,1fr))}
+.builder-plans-page .prices-square-card{aspect-ratio:auto}
+.builder-plans-page .prices-square-card .prices-card-heading{min-height:68px;align-items:flex-start}
+.builder-plans-page .prices-square-card .prices-card-heading h2{font-size:1.5rem}
+.builder-plans-page .prices-square-card .prices-card-intro{min-height:78px}
+.builder-plan-note{max-width:920px;margin-top:28px;text-align:center}
+.builder-plan-note p{margin:0;color:var(--muted);font-size:.95rem;line-height:1.7}
+.builder-plan-note a{color:var(--text);text-underline-offset:3px}
+@media(max-width:1100px){.builder-plans-page .builder-plan-grid{grid-template-columns:1fr;max-width:600px}.builder-plans-page .prices-square-card .prices-card-heading{min-height:0;align-items:center}.builder-plans-page .prices-square-card .prices-card-intro{min-height:0}.builder-plans-page .prices-square-card .price-package-amount{min-height:0}.builder-plans-page .prices-card-actions{margin-top:4px}}
+
+/* Keep the same three entitlement rows aligned across every plan. */
+.prices-entitlements{display:grid;gap:12px;margin:0}
+.prices-entitlements>div{display:grid;align-content:start;gap:3px;min-height:51px}
+.prices-entitlements dt{font-size:.875rem;line-height:1.5;color:var(--muted);font-weight:400}
+.prices-entitlements dd{margin:0;font-size:1rem;line-height:1.5;color:var(--text);font-weight:600}
+
+.prices-page .prices-square-card>*{flex-shrink:0}

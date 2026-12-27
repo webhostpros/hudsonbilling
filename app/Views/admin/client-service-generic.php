@@ -1,0 +1,1 @@
+<section class="admin-card client-detail-card full"><div class="client-detail-fields"><div class="client-detail-field"><span>Service type</span><strong><?=$serviceValue($serviceDetail['service_type'])?></strong></div><div class="client-detail-field"><span>Description</span><strong><?=hudson_escape($serviceDetail['description'])?></strong></div></div></section>

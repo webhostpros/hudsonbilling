@@ -1,0 +1,29 @@
+DirectoryIndex index.php
+Options -Indexes
+
+<FilesMatch "^\.|\.(?:sql|md|sh|flag|gz)$|^(?:VERSION|LICENSE|package-files\.txt|nginx\.conf\.example)$">
+  Require all denied
+</FilesMatch>
+
+<IfModule mod_rewrite.c>
+  RewriteEngine On
+
+  # Program files, settings and stored data are never served.
+  RewriteRule ^(?:app|config|cron|database|storage)(?:/|$) - [F,L]
+  RewriteRule (?:^|/)\.(?!well-known/) - [F,L]
+
+  RewriteRule ^announcements/([0-9]+)/[^/]+/?$ announcements/index.php?id=$1 [QSA,L]
+  RewriteRule ^knowledgebase/search/?$ knowledgebase/index.php?action=search [QSA,L]
+  RewriteRule ^knowledgebase/tag/([a-z0-9-]+)/?$ knowledgebase/index.php?tag=$1 [QSA,L]
+  RewriteRule ^knowledgebase/([0-9]+)/[^/]+\.html$ knowledgebase/index.php?article=$1 [QSA,L]
+  RewriteRule ^knowledgebase/([0-9]+)/[^/.]+/?$ knowledgebase/index.php?category=$1 [QSA,L]
+
+  # The private admin address chosen during setup.
+  RewriteCond %{REQUEST_FILENAME} !-f
+  RewriteCond %{REQUEST_FILENAME} !-d
+  RewriteRule ^[^/.]+/?$ admin.php [QSA,L]
+</IfModule>
+
+ErrorDocument 403 /error-pages/403.html
+ErrorDocument 404 /error-pages/404.html
+ErrorDocument 500 /error-pages/500.html

@@ -1,0 +1,5 @@
+INSERT INTO `service_plans` (`slug`,`service_type`,`name`,`description`,`website_limit`,`storage_gb`,`cpu_cores`,`memory_gb`,`bandwidth_gb`,`features`,`monthly_price`,`annual_price`,`two_year_price`,`three_year_price`,`four_year_price`,`five_year_price`,`two_year_enabled`,`three_year_enabled`,`four_year_enabled`,`five_year_enabled`,`billing_mode`,`sort_order`) VALUES
+('starter-hosting','hosting','Starter Hosting','A simple home for one website.',1,10,NULL,NULL,NULL,'Free SSL certificates\nEmail accounts\nDaily backups',5.00,50.00,0,0,0,0,0,0,0,0,'recurring',10),
+('business-hosting','hosting','Business Hosting','Room for a growing group of websites.',10,50,NULL,NULL,NULL,'Free SSL certificates\nEmail accounts\nDaily backups\nPriority support',12.00,120.00,0,0,0,0,0,0,0,0,'recurring',20),
+('vps-starter','vps','Starter VPS','Your own server with full access.',NULL,60,2,4,2000,'Full root access\nChoice of operating system',25.00,250.00,0,0,0,0,0,0,0,0,'recurring',30),
+('website-setup','other','Website Setup','We set up your website for you.',NULL,NULL,NULL,NULL,NULL,'One-time service',99.00,99.00,99.00,99.00,99.00,99.00,0,0,0,0,'one_time',40);
