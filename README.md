@@ -33,3 +33,7 @@ All optional, and set up in the admin area: HudsonPanel for hosting accounts, Vi
 ## Keep safe
 
 Back up your database and `config/local.php`. That file holds the key that unlocks saved passwords and API keys.
+
+## License
+
+HudsonBilling is free software under the GNU General Public License, version 3. You can use it, change it and share it. If you share a changed version, share its code under the same license. It comes with no warranty. The full text is in `LICENSE`.
