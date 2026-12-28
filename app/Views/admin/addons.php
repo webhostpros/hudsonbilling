@@ -11,7 +11,7 @@ try {
 $priceFields = ['monthly_price'=>'Monthly','annual_price'=>'Yearly','two_year_price'=>'2 years','three_year_price'=>'3 years','four_year_price'=>'4 years','five_year_price'=>'5 years'];
 $openAddonId = max(0, (int) ($_GET['open_addon'] ?? 0));
 ?>
-<div class="admin-heading"><div><p class="eyebrow">Services</p><h1>Addons</h1><p>Create optional services, set term pricing, and choose which Element plans can use each addon.</p></div></div>
+<div class="admin-heading"><div><p class="eyebrow">Services</p><h1>Addons</h1><p>Create optional services, set term pricing, and choose which plans can use each addon.</p></div></div>
 
 <details class="admin-card addon-create-card addon-accordion">
   <summary><span><i class="fa-solid fa-plus" aria-hidden="true"></i> Add an addon service</span><i class="fa-solid fa-chevron-down addon-accordion-chevron" aria-hidden="true"></i></summary>
