@@ -9,7 +9,7 @@ if ($view === 'clients-delete-confirm'):
     <div class="admin-card"><h2>No accounts selected</h2><p>Return to Clients and choose the accounts you want to remove.</p><a class="button secondary" href="<?= hudson_admin_url(['view' => 'clients']) ?>">Back to clients</a></div>
   <?php else: ?>
     <section class="admin-card client-delete-confirmation">
-      <div class="client-delete-warning"><i class="fa-solid fa-triangle-exclamation" aria-hidden="true"></i><div><h2>Delete <?= count($deleteClients) ?> customer account<?= count($deleteClients) === 1 ? '' : 's' ?>?</h2><p>Account profiles, unpaid local orders, saved free websites, tickets, and related local records will be permanently removed.</p></div></div>
+      <div class="client-delete-warning"><i class="fa-solid fa-triangle-exclamation" aria-hidden="true"></i><div><h2>Delete <?= count($deleteClients) ?> customer account<?= count($deleteClients) === 1 ? '' : 's' ?>?</h2><p>Account profiles, unpaid orders, tickets, and related local records will be permanently removed.</p></div></div>
       <div class="client-delete-review">
         <?php foreach ($deleteClients as $row): ?>
           <article>

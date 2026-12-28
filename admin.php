@@ -186,11 +186,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && !$errors) {
             } elseif ($action === 'delete_kb_article' && $admin) {
                 $articleId=(int)($_POST['article_id']??0);$db=hudson_database();$db->beginTransaction();try{foreach(['knowledgebase_votes','knowledgebase_article_tags','knowledgebase_article_categories']as$table)$db->prepare("DELETE FROM {$table} WHERE article_id=?")->execute([$articleId]);$q=$db->prepare('DELETE FROM knowledgebase_articles WHERE id=?');$q->execute([$articleId]);if(!$q->rowCount())throw new RuntimeException('That article was not found.');$db->commit();}catch(Throwable$e){if($db->inTransaction())$db->rollBack();throw$e;}hudson_redirect(hudson_admin_url(['view'=>'knowledge-base','kb_article_deleted'=>1]));
             } elseif ($action === 'save_download_category' && $admin) {
-                hudson_download_save_category($_POST);hudson_redirect(hudson_admin_url(['view'=>'downloads']));
+                hudson_download_save_category($_POST);hudson_redirect(hudson_admin_url(['view'=>'downloads','category_saved'=>1]));
             } elseif ($action === 'delete_download_category' && $admin) {
                 hudson_download_delete_category((int)($_POST['category_id']??0));hudson_redirect(hudson_admin_url(['view'=>'downloads','category_deleted'=>1]));
             } elseif ($action === 'save_download' && $admin) {
-                hudson_download_save_item($_POST,(array)($_FILES['download_file']??[]),(int)$admin['id']);hudson_redirect(hudson_admin_url(['view'=>'downloads']));
+                hudson_download_save_item($_POST,(array)($_FILES['download_file']??[]),(int)$admin['id']);hudson_redirect(hudson_admin_url(['view'=>'downloads','download_saved'=>1]));
             } elseif ($action === 'delete_download' && $admin) {
                 hudson_download_delete_item((int)($_POST['download_id']??0));hudson_redirect(hudson_admin_url(['view'=>'downloads','download_deleted'=>1]));
             } elseif ($action === 'create_network_issue' && $admin) {
@@ -351,11 +351,17 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && !$errors) {
 
 $admin = hudson_current_user();
 if ($admin && $admin['role'] !== 'admin') $admin = null;
-if (isset($_GET['created'])) $notice = 'Customer account created.';
-if (isset($_GET['deleted'])) $notice = (int) $_GET['deleted'] . ' customer account' . ((int) $_GET['deleted'] === 1 ? '' : 's') . ' deleted.';
+if (isset($_GET['created'])) $notice = $view === 'ticket' ? 'Help ticket opened.' : 'Customer account created.';
+if (isset($_GET['deleted']) && $view === 'predefined-replies') $notice = 'Reply deleted.';
+elseif (isset($_GET['deleted'])) $notice = (int) $_GET['deleted'] . ' customer account' . ((int) $_GET['deleted'] === 1 ? '' : 's') . ' deleted.';
 if (isset($_GET['saved']) && $view==='domain-settings') $notice = 'eNom settings saved.';
 if (isset($_GET['tested'])) $notice = 'The read-only eNom connection test succeeded.';
-if (isset($_GET['saved']) && !in_array($view,['domains','domain-settings'],true)) $notice = 'Customer account updated.';
+if (isset($_GET['saved']) && $view === 'client') $notice = 'Customer account updated.';
+if (isset($_GET['saved']) && $view === 'predefined-replies') $notice = 'Reply saved.';
+if (isset($_GET['saved']) && $view === 'support-departments') $notice = 'Department saved.';
+if (isset($_GET['settings_saved']) && $view === 'support-departments') $notice = 'Waiting period saved.';
+if (isset($_GET['unverified'])) $notice = 'Account verification reset.';
+foreach (['service_saved' => 'Service updated.', 'service_status_saved' => 'Service status updated.', 'service_removed' => 'Service removed.', 'order_approved' => 'Order activated.', 'order_removed' => 'Order removed.', 'domain_approved' => 'Domain order approved.', 'refund_saved' => 'Refund sent.', 'request_saved' => 'Request updated.', 'note_added' => 'Private note added.', 'category_saved' => 'Category saved.', 'category_deleted' => 'Category deleted.', 'download_saved' => 'Download saved.', 'download_deleted' => 'Download deleted.'] as $key => $text) if (isset($_GET[$key])) $notice = $text;
 if (isset($_GET['order_saved'])) $notice = 'Order status updated.';
 if (isset($_GET['billing_saved'])) $notice = 'Plan saved.';
 if (isset($_GET['domain_prices_saved'])) $notice = 'Domain prices updated.';
@@ -368,7 +374,6 @@ if (isset($_GET['server_tested'])) $notice = 'Connection test completed and remo
 if (isset($_GET['automation_saved'])) $notice = 'Automation options saved.';
 if (isset($_GET['automation_ran'])) $notice = ucfirst((string)$_GET['automation_ran']) . ' automation completed.';
 if (isset($_GET['apis_tested'])) $notice = 'API connection tests completed.';
-if (isset($_GET['dns_saved'])) $notice = 'DNS zone updated and validated.';
 if (isset($_GET['replied'])) $notice = 'Reply sent and customer notified.';
 if (isset($_GET['status_saved'])) $notice = 'Help ticket status updated.';
 if (isset($_GET['bulk_updated'])) $notice = (int)$_GET['bulk_updated'].' help ticket'.((int)$_GET['bulk_updated']===1?' was':'s were').' updated.';
@@ -380,7 +385,7 @@ if (isset($_GET['service_bundle_added'])) $notice = 'The customer service and se
 if (isset($_GET['customer_domain_added'])) $notice = 'The customer domain order was created.';
 if (isset($_GET['order_added'])) $notice = 'The new customer order was created.';
 if (isset($_GET['invoice_created'])) $notice = 'The pending customer invoice was created.';
-if (isset($_GET['status_saved'])) $notice = 'The client status was updated.';
+if (isset($_GET['status_saved']) && in_array($view, ['client', 'clients'], true)) $notice = 'The client status was updated.';
 if (isset($_GET['blocked_domain_added'])) $notice = 'Domain added to the blocked list.';
 if (isset($_GET['blocked_domain_removed'])) $notice = 'Domain removed from the blocked list.';
 if (isset($_GET['announcement_saved'])) $notice = 'Announcement saved.';

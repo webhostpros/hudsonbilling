@@ -60,27 +60,15 @@ final class HudsonPanelProvisioner implements HostingProvisioner
         $this->request('DELETE', '/api/v1/ai-builder/accounts/' . rawurlencode($externalId));
     }
 
-    public function website(string $externalId): array
+    public function changePlan(string $externalId, int $planId): void
     {
-        return $this->request('GET', '/api/v1/ai-builder/accounts/' . rawurlencode($externalId) . '/website');
+        $response = $this->request('PATCH', '/api/v1/hosting-platform/accounts/' . rawurlencode($externalId) . '/plan', ['plan_id' => $planId]);
+        if ((int) ($response['plan']['id'] ?? 0) !== $planId) throw new RuntimeException('HudsonPanel did not confirm the new plan.');
     }
 
-    public function connectDomain(string $externalId, string $domain): void
+    public function changePassword(string $externalId, string $password): void
     {
-        $this->request('POST', '/api/v1/ai-builder/accounts/' . rawurlencode($externalId) . '/domain/connect', ['domain'=>$domain]);
-    }
-
-    public function uploadWebsite(string $externalId, string $archive): string
-    {
-        $response=$this->request('POST','/api/v1/ai-builder/accounts/'.rawurlencode($externalId).'/files',['filename'=>'website.zip','content_base64'=>base64_encode($archive)]);
-        $id=trim((string)($response['deployment_id']??$response['deployment']['id']??''));
-        if($id==='')throw new RuntimeException('HudsonPanel did not return a deployment ID.');
-        return $id;
-    }
-
-    public function publishWebsite(string $externalId,string $deploymentId): array
-    {
-        return $this->request('POST','/api/v1/ai-builder/accounts/'.rawurlencode($externalId).'/publish/'.rawurlencode($deploymentId),[]);
+        $this->request('POST', '/api/v1/hosting-platform/accounts/' . rawurlencode($externalId) . '/password', ['password' => $password]);
     }
 
     private function request(string $method, string $path, ?array $payload = null): array

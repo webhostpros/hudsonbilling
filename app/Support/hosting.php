@@ -67,12 +67,6 @@ function hudson_hudsonpanel_plan_by_id(array $plans,int $planId): ?array
     return null;
 }
 
-function hudson_hudsonpanel_unlimited_plan(array $plans): ?array
-{
-    foreach($plans as $plan){$name=strtolower(trim((string)($plan['name']??'')));$code=strtolower(trim((string)($plan['slug']??$plan['code']??'')));if($name==='unlimited'||$code==='unlimited')return$plan;}
-    return null;
-}
-
 function hudson_hosting_plan_mapping_save(int $servicePlanId,array $input): void
 {
     $serverId=(int)($input['hosting_external_server_id']??0);$planId=filter_var($input['hosting_provider_plan_id']??null,FILTER_VALIDATE_INT,['options'=>['min_range'=>1]]);
@@ -102,8 +96,7 @@ function hudson_hosting_provision(int $serviceOrderId, string $domain, int $acti
     if(!$server||$server['server_type']!=='hudsonpanel'||empty($server['active'])||$server['connection_status']!=='connected')throw new RuntimeException('This hosting plan needs a connected HudsonPanel server mapping.');
     $providerPlanId=filter_var($service['provider_plan_id']??null,FILTER_VALIDATE_INT,['options'=>['min_range'=>1]]);
     $available=hudson_hudsonpanel_plans($server);$remotePlan=$providerPlanId===false?null:hudson_hudsonpanel_plan_by_id($available,(int)$providerPlanId);
-    if(!$remotePlan){$remotePlan=hudson_hudsonpanel_unlimited_plan($available);$providerPlanId=$remotePlan?(int)$remotePlan['id']:false;}
-    if(!$remotePlan||$providerPlanId===false)throw new RuntimeException('The mapped HudsonPanel plan is unavailable and no active Unlimited fallback plan was found.');
+    if(!$remotePlan||$providerPlanId===false)throw new RuntimeException('Choose a HudsonPanel plan for this plan under Plans and pricing, then try again.');
     $serverId = $server ? (int) $server['id'] : null;
     if(!$row){
         $q=$db->prepare("INSERT INTO hosting_accounts(service_order_id,user_id,external_server_id,service_name,primary_domain,system_username,plan_code,domain_limit,provider,status) VALUES(?,?,?,?,?,?,?,100,'hudsonpanel','pending')");
@@ -142,12 +135,37 @@ function hudson_hosting_provision_order(int $orderId,int $activationAdminId=0): 
     foreach($q->fetchAll()as$service){$domain=trim((string)$service['requested_domain']);if($domain==='')throw new RuntimeException($service['name'].' needs a primary website domain before it can be set up.');if(hudson_hosting_is_automated())hudson_hosting_provision((int)$service['id'],$domain,$activationAdminId);else hudson_hosting_record_manual((int)$service['id'],(int)$service['user_id'],$domain,(string)$service['name']);}
 }
 
+function hudson_hosting_history(array $service,int $adminId,string $note): void
+{
+    hudson_database()->prepare('INSERT INTO order_history(order_id,actor_user_id,previous_status,new_status,note)VALUES(?,?,?,?,?)')->execute([(int)$service['order_id'],$adminId,(string)$service['status'],(string)$service['status'],$note]);
+}
+
+/* Moves a live account to another plan in HudsonPanel first, then here. Renewals use the new plan's price. */
+function hudson_hosting_change_plan(array $service,HudsonBilling\Services\HudsonPanel\HudsonPanelProvisioner $panel,int $planId,int $adminId): void
+{
+    $db=hudson_database();$q=$db->prepare("SELECT * FROM service_plans WHERE id=? AND service_type='hosting' AND active=1");$q->execute([$planId]);$plan=$q->fetch();
+    if(!$plan)throw new InvalidArgumentException('Choose an available hosting plan.');
+    if($planId===(int)$service['service_plan_id'])throw new InvalidArgumentException('This account is already on that plan.');
+    if(!isset(hudson_billing_available_terms($plan)[(int)$service['billing_term_months']]))throw new RuntimeException($plan['name'].' has no price for this customer\'s billing term. Add one under Plans and pricing first.');
+    $mapping=hudson_hosting_plan_mappings()[$planId]??[];
+    if(empty($mapping['provider_plan_id'])||(int)$mapping['external_server_id']!==(int)$service['external_server_id'])throw new RuntimeException('Choose a HudsonPanel plan on this account\'s server for '.$plan['name'].' under Plans and pricing first.');
+    $panel->changePlan((string)$service['provider_account_id'],(int)$mapping['provider_plan_id']);
+    $db->prepare('UPDATE service_orders SET service_plan_id=? WHERE id=?')->execute([$planId,(int)$service['id']]);
+    $db->prepare('UPDATE hosting_accounts SET service_name=?,plan_code=? WHERE id=?')->execute([$plan['name'],$plan['name'],(int)$service['hosting_id']]);
+    hudson_hosting_history($service,$adminId,'Administrator changed the hosting plan to '.$plan['name']);
+}
+
 function hudson_hosting_admin_action(int $userId,int $serviceOrderId,string $action,int $adminId,array $input=[]): void
 {
     $db=hudson_database();$q=$db->prepare("SELECT so.*,sp.slug,sp.service_type,h.id hosting_id,h.provider_account_id,h.external_server_id,h.primary_domain,h.status hosting_status FROM service_orders so INNER JOIN service_plans sp ON sp.id=so.service_plan_id LEFT JOIN hosting_accounts h ON h.service_order_id=so.id WHERE so.id=? AND so.user_id=? AND sp.service_type='hosting' LIMIT 1");$q->execute([$serviceOrderId,$userId]);$service=$q->fetch();if(!$service)throw new RuntimeException('That HudsonPanel service was not found.');
     if($action==='create'){$domain=trim((string)($service['primary_domain']?:$service['requested_domain']));if($domain==='')throw new RuntimeException('Save a primary domain before creating the account.');hudson_hosting_provision($serviceOrderId,$domain);return;}
     if(empty($service['provider_account_id'])||empty($service['external_server_id']))throw new RuntimeException('Create the HudsonPanel account before using this control.');
     $server=hudson_external_server((int)$service['external_server_id'],true);if(!$server||$server['server_type']!=='hudsonpanel')throw new RuntimeException('The connected HudsonPanel server is unavailable.');$panel=hudson_hosting_provisioner($server);$externalId=(string)$service['provider_account_id'];
+    if($action==='change_package'){hudson_hosting_change_plan($service,$panel,(int)($input['service_plan_id']??0),$adminId);return;}
+    if($action==='change_password'){
+        $password=(string)($input['new_password']??'');if(strlen($password)<8||strlen($password)>128||!preg_match('/\d/',$password))throw new InvalidArgumentException('Enter a password of at least 8 characters with at least 1 number.');
+        $panel->changePassword($externalId,$password);hudson_hosting_history($service,$adminId,'Administrator changed the HudsonPanel account password');return;
+    }
     if($action==='suspend'){$panel->suspend($externalId);$status='suspended';}
     elseif($action==='unsuspend'){$panel->activate($externalId);$status='active';}
     elseif($action==='terminate'){$panel->terminate($externalId);$status='cancelled';}
@@ -164,6 +182,6 @@ function hudson_service_admin_settings_save(int $userId,int $serviceOrderId,arra
 function hudson_hosting_draft_save(int $userId,int $serviceOrderId,array $input): void
 {
     $domain=strtolower(trim((string)($input['primary_domain']??'')));if(!preg_match('/^(?=.{1,253}$)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/',$domain))throw new InvalidArgumentException('Enter a valid primary domain.');$username=strtolower(trim((string)($input['system_username']??'')));if(!preg_match('/^[a-z][a-z0-9_]{2,31}$/',$username))throw new InvalidArgumentException('Use a username of 3–32 lowercase letters, numbers, or underscores.');$planId=(int)($input['service_plan_id']??0);$serverId=(int)($input['external_server_id']??0);
-    $db=hudson_database();$q=$db->prepare("SELECT so.id,h.id hosting_id,h.provider_account_id FROM service_orders so LEFT JOIN hosting_accounts h ON h.service_order_id=so.id WHERE so.id=? AND so.user_id=? LIMIT 1");$q->execute([$serviceOrderId,$userId]);$row=$q->fetch();if(!$row)throw new RuntimeException('That service was not found.');if(!empty($row['provider_account_id']))throw new RuntimeException('This account is already live. HudsonPanel must add remote edit endpoints before these identity fields can be changed safely.');$q=$db->prepare("SELECT 1 FROM service_plans WHERE id=? AND active=1 AND service_type='hosting'");$q->execute([$planId]);if(!$q->fetchColumn())throw new RuntimeException('Choose a hosting-enabled plan.');$server=hudson_external_server($serverId);if(!$server||$server['server_type']!=='hudsonpanel'||empty($server['active']))throw new RuntimeException('Choose an active HudsonPanel server.');hudson_domain_assert_available_to_customer($domain,$userId);
+    $db=hudson_database();$q=$db->prepare("SELECT so.id,h.id hosting_id,h.provider_account_id FROM service_orders so LEFT JOIN hosting_accounts h ON h.service_order_id=so.id WHERE so.id=? AND so.user_id=? LIMIT 1");$q->execute([$serviceOrderId,$userId]);$row=$q->fetch();if(!$row)throw new RuntimeException('That service was not found.');if(!empty($row['provider_account_id']))throw new RuntimeException('This account is already live. Its username, domain and server cannot be changed here.');$q=$db->prepare("SELECT 1 FROM service_plans WHERE id=? AND active=1 AND service_type='hosting'");$q->execute([$planId]);if(!$q->fetchColumn())throw new RuntimeException('Choose a hosting-enabled plan.');$server=hudson_external_server($serverId);if(!$server||$server['server_type']!=='hudsonpanel'||empty($server['active']))throw new RuntimeException('Choose an active HudsonPanel server.');hudson_domain_assert_available_to_customer($domain,$userId);
     $db->beginTransaction();try{$db->prepare('UPDATE service_orders SET service_plan_id=?,requested_domain=? WHERE id=?')->execute([$planId,$domain,$serviceOrderId]);if($row['hosting_id'])$db->prepare("UPDATE hosting_accounts SET external_server_id=?,primary_domain=?,system_username=? WHERE id=? AND provider_account_id IS NULL")->execute([$serverId,$domain,$username,(int)$row['hosting_id']]);else$db->prepare("INSERT INTO hosting_accounts(service_order_id,user_id,external_server_id,service_name,primary_domain,system_username,provider,status)SELECT ?,?,?,name,?,?,'hudsonpanel','pending' FROM service_plans WHERE id=?")->execute([$serviceOrderId,$userId,$serverId,$domain,$username,$planId]);$db->commit();}catch(Throwable$e){if($db->inTransaction())$db->rollBack();throw$e;}
 }
