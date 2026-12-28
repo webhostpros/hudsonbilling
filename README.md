@@ -7,7 +7,7 @@ Free billing and support software for hosting companies. Sell hosting, VPS, doma
 - A domain or subdomain of its own, such as billing.example.com
 - PHP 8.2 or newer with MySQL, cURL, OpenSSL, mbstring, DOM, SimpleXML, Fileinfo, iconv and Zip
 - An empty MySQL 8 or MariaDB 10.6 (or newer) database
-- Apache or LiteSpeed. For nginx, add the lines from `nginx.conf.example`
+- Apache with mod_rewrite and `.htaccess` turned on, or LiteSpeed. For nginx, add the lines from `nginx.conf.example`
 
 ## Install
 

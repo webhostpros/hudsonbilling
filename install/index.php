@@ -154,6 +154,7 @@ ul{margin:0;padding-left:20px}
   <h1>Set up HudsonBilling</h1><p>You need an empty MySQL or MariaDB database. This takes about a minute.</p>
   <?php if ($error !== ''): ?><p class="message"><?= install_escape($error) ?></p><?php endif ?>
   <p class="message" id="private-warning" hidden>Your web server is showing private files to visitors. Turn on .htaccess support, or add the lines from nginx.conf.example, then reload this page.</p>
+  <p class="message" id="rewrite-warning" hidden>Your web server is not using the address rules, so the admin area would not open. Turn on mod_rewrite for Apache, or add the lines from nginx.conf.example, then reload this page.</p>
   <form method="post" id="setup">
     <section><h2>Database</h2><div class="pair"><?php $field('db_name', 'Database name'); $field('db_host', 'Host'); $field('db_user', 'User'); $field('db_password', 'Password', 'password'); ?></div></section>
     <section><h2>Your company</h2><?php $field('company_name', 'Company name'); $field('site_url', 'Address of this billing site', 'url'); $field('support_email', 'Support email', 'email', 'Customers see this address and all email is sent from it.'); ?>
@@ -165,6 +166,8 @@ ul{margin:0;padding-left:20px}
   </form>
   <script>
   fetch('/storage/check.txt',{cache:'no-store'}).then(async reply=>{if(reply.ok&&(await reply.text()).includes('must not be reachable')){document.getElementById('private-warning').hidden=false;document.querySelector('#setup button').disabled=true}}).catch(()=>{});
+  // Before setup, any admin-style address leads back here. A 404 means the address rules are off.
+  fetch('/setup-check/',{cache:'no-store'}).then(reply=>{if(reply.status===404){document.getElementById('rewrite-warning').hidden=false;document.querySelector('#setup button').disabled=true}}).catch(()=>{});
   document.getElementById('setup').addEventListener('submit',event=>{const button=event.target.querySelector('button');button.disabled=true;button.textContent='Installing, please wait'});
   </script>
 <?php endif ?>
