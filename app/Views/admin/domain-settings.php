@@ -1,36 +1,43 @@
-<?php declare(strict_types=1); ?>
+<?php
+declare(strict_types=1);
+$activeRegistrars = hudson_registrars_active();
+$ownNameservers = implode(' and ', hudson_nameservers());
+?>
 <div class="admin-heading domain-admin-heading"><div><h1>Domain settings</h1></div></div>
 
-<details class="admin-card domain-admin-accordion">
-  <summary><span>eNom connection</span><i class="fa-solid fa-chevron-down" aria-hidden="true"></i></summary>
-  <form method="post" class="portal-form admin-enom-form domain-admin-accordion-body">
-    <?=hudson_csrf_field()?><input type="hidden" name="action" value="save_enom_settings">
-    <div class="form-grid"><div class="form-field"><label>Reseller username</label><input name="enom_username" value="<?=hudson_escape((string)($domainSettings['username']??''))?>"></div><div class="form-field"><label>API token</label><input type="password" name="enom_token" autocomplete="new-password" placeholder="<?=!empty($domainSettings['token_saved'])?'Saved token ••••••••':'Enter API token'?>"></div></div>
-    <div class="enom-option-list">
-      <label><input type="checkbox" name="active" <?=!empty($domainSettings['active'])?'checked':''?>><span><strong>Activate eNom integration</strong></span></label>
-      <label><input type="checkbox" name="disable_irtp" <?=!empty($domainSettings['disable_irtp'])?'checked':''?>><span><strong>Disable IRTP</strong><small>Enabling this removes contact-verification notices. Leave off unless intentionally required.</small></span></label>
-      <label><input type="checkbox" name="use_default_nameservers" <?=!empty($domainSettings['use_default_nameservers'])?'checked':''?>><span><strong>Use Default eNom Nameservers</strong></span></label>
-      <label><input type="checkbox" checked disabled><span><strong>Require administrator approval for every new registration</strong></span></label>
-    </div>
-    <p>New domains use <?=hudson_escape(implode(' and ',hudson_nameservers())?:'the eNom nameservers')?>. Change this in <a href="<?=hudson_escape(hudson_admin_url(['view'=>'settings']))?>#services">Settings</a>.</p>
-    <button class="button" type="submit">Save eNom settings</button>
-  </form>
-</details>
+<?php if (count($activeRegistrars) > 1): ?>
+<section class="admin-card"><form method="post" class="portal-form"><?= hudson_csrf_field() ?><input type="hidden" name="action" value="save_new_registrar">
+  <div class="form-field"><label for="new_registrar">Buy new domains from</label><select id="new_registrar" name="provider" onchange="this.form.submit()"><?php foreach ($activeRegistrars as $provider): ?><option value="<?= $provider ?>" <?= $provider === hudson_registrar_for_new() ? 'selected' : '' ?>><?= hudson_escape(hudson_registrar_label($provider)) ?></option><?php endforeach ?></select><small>Domains you already have stay with the registrar that holds them.</small></div>
+  <noscript><button class="button" type="submit">Save</button></noscript></form></section>
+<?php endif ?>
 
-<details class="admin-card domain-admin-accordion">
-  <summary><span>Connection test</span><i class="fa-solid fa-chevron-down" aria-hidden="true"></i></summary>
-  <form method="post" class="domain-admin-accordion-body">
-    <?=hudson_csrf_field()?><input type="hidden" name="action" value="test_enom">
-    <p>This performs a harmless read-only domain availability check. It cannot register, transfer, renew, modify, or charge a domain.</p>
-    <button class="button secondary" type="submit">Test connection</button>
-    <?php if(!empty($domainSettings['last_test_at'])):?><p><?=hudson_escape((string)$domainSettings['last_test_message'])?> · <?=hudson_escape((string)$domainSettings['last_test_at'])?></p><?php endif?>
-  </form>
+<?php foreach (hudson_registrars() as $provider => $needs): $row = hudson_registrar_rows()[$provider] ?? []; $on = in_array($provider, $activeRegistrars, true); ?>
+<details class="admin-card domain-admin-accordion" <?= $on || (string) ($_POST['provider'] ?? '') === $provider ? 'open' : '' ?>>
+  <summary><span><?= hudson_escape($needs['label']) ?><?= $on ? ' · On' : '' ?></span><i class="fa-solid fa-chevron-down" aria-hidden="true"></i></summary>
+  <div class="domain-admin-accordion-body">
+    <form method="post" class="portal-form admin-enom-form"><?= hudson_csrf_field() ?><input type="hidden" name="action" value="save_registrar"><input type="hidden" name="provider" value="<?= $provider ?>">
+      <p><?= hudson_escape($needs['help']) ?></p>
+      <div class="form-grid">
+        <?php if ($needs['username'] !== ''): ?><div class="form-field"><label for="<?= $provider ?>_username"><?= hudson_escape($needs['username']) ?></label><input id="<?= $provider ?>_username" name="username" autocomplete="off" value="<?= hudson_escape((string) ($row['username'] ?? '')) ?>"></div><?php endif ?>
+        <div class="form-field"><label for="<?= $provider ?>_token"><?= hudson_escape($needs['token']) ?></label><input id="<?= $provider ?>_token" type="password" name="api_token" autocomplete="new-password" placeholder="<?= !empty($row['encrypted_token']) ? 'Saved ••••••••' : '' ?>"></div>
+        <?php if ($needs['secret'] !== ''): ?><div class="form-field"><label for="<?= $provider ?>_secret"><?= hudson_escape($needs['secret']) ?></label><input id="<?= $provider ?>_secret" type="password" name="api_secret" autocomplete="new-password" placeholder="<?= !empty($row['encrypted_secret']) ? 'Saved ••••••••' : '' ?>"></div><?php endif ?>
+      </div>
+      <div class="enom-option-list">
+        <label><input type="checkbox" name="active" <?= !empty($row['active']) ? 'checked' : '' ?>><span><strong>Sell domains through <?= hudson_escape($needs['label']) ?></strong></span></label>
+        <?php if ($needs['sandbox']): ?><label><input type="checkbox" name="test_mode" <?= !empty($row['test_mode']) ? 'checked' : '' ?>><span><strong>Practice mode</strong><small>Uses the <?= hudson_escape($needs['label']) ?> sandbox, which has its own key and secret. No real domains are bought.</small></span></label><?php endif ?>
+        <label><input type="checkbox" name="use_default_nameservers" <?= !empty($row['use_default_nameservers']) ? 'checked' : '' ?>><span><strong>Use <?= hudson_escape($needs['label']) ?> nameservers for new domains</strong><small><?= $ownNameservers !== '' ? 'When off, new domains use ' . hudson_escape($ownNameservers) . '.' : 'Add your own nameservers in Settings to use them instead.' ?></small></span></label>
+      </div>
+      <div class="registrar-actions"><button class="button" type="submit">Save <?= hudson_escape($needs['label']) ?></button><?php if (hudson_registrar_connected($provider)): ?><button class="button registrar-test" type="submit" form="test_<?= $provider ?>">Test connection</button><small><?= !empty($row['last_test_at']) ? hudson_escape($row['last_test_message'] . ' ' . date('M j, g:i a', strtotime((string) $row['last_test_at']))) : 'A test only reads. It never buys or changes anything.' ?></small><?php endif ?></div>
+    </form>
+    <?php if (hudson_registrar_connected($provider)): ?><form method="post" id="test_<?= $provider ?>" hidden><?= hudson_csrf_field() ?><input type="hidden" name="action" value="test_registrar"><input type="hidden" name="provider" value="<?= $provider ?>"></form><?php endif ?>
+  </div>
 </details>
+<?php endforeach ?>
 
 <details class="admin-card domain-admin-accordion domain-settings-pricing">
   <summary><span>Domain pricing</span><i class="fa-solid fa-chevron-down" aria-hidden="true"></i></summary>
   <div class="domain-admin-accordion-body domain-pricing-admin">
-    <div class="admin-card-heading"><p>Manage customer domain prices or synchronize eNom wholesale costs with the configured markup.</p><form method="post"><?=hudson_csrf_field()?><input type="hidden" name="action" value="sync_domain_prices"><button class="button secondary" type="submit">Sync eNom prices</button></form></div>
+    <div class="admin-card-heading"><p>Set what customers pay, or fill in prices from <?=hudson_escape(hudson_registrar_label(hudson_registrar_for_new()))?>’s costs plus 20%.</p><form method="post"><?=hudson_csrf_field()?><input type="hidden" name="action" value="sync_domain_prices"><button class="button secondary" type="submit">Sync prices</button></form></div>
     <?php if(isset($_GET['price_synced'])):?><div class="form-status success"><?=(int)$_GET['price_synced']?> prices synchronized. <?=(int)($_GET['price_failed']??0)?> failed.</div><?php endif?>
     <form method="post" class="portal-form domain-price-form"><?=hudson_csrf_field()?><input type="hidden" name="action" value="save_domain_prices">
       <div class="domain-billing-grid"><?php foreach($domainPrices as$price):?><div class="domain-billing-row"><strong>.<?=hudson_escape($price['tld'])?></strong><?php foreach(['registration_price'=>'Register','transfer_price'=>'Transfer','renewal_price'=>'Renew','privacy_price'=>'Privacy']as$key=>$label):?><div class="form-field"><label><?=$label?></label><div class="money-input"><span><?=hudson_escape(hudson_currency_symbol())?></span><input type="number" min="0" max="100000" step="0.01" name="domain_prices[<?=hudson_escape($price['tld'])?>][<?=$key?>]" value="<?=number_format((float)$price[$key],2,'.','')?>" required></div></div><?php endforeach?></div><?php endforeach?></div>

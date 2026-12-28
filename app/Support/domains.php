@@ -58,20 +58,17 @@ function hudson_domain_default_records(string $domain,?string $serverIp=null): a
     $d=rtrim(hudson_domain_normalize($domain),'.').'.';$serial=(int)gmdate('Ymd').'01';$ns=hudson_nameservers();if(count($ns)<2)throw new RuntimeException('Add your two nameservers in Settings before creating DNS zones.');$nsRecords=array_map(static fn(string $host):array=>['content'=>rtrim(strtolower($host),'.').'.','disabled'=>false],$ns);$sets=[['name'=>$d,'type'=>'SOA','ttl'=>3600,'records'=>[['content'=>$nsRecords[0]['content'].' hostmaster.'.$d.' '.$serial.' 10800 3600 604800 3600','disabled'=>false]]],['name'=>$d,'type'=>'NS','ttl'=>3600,'records'=>$nsRecords],['name'=>'www.'.$d,'type'=>'CNAME','ttl'=>3600,'records'=>[['content'=>$d,'disabled'=>false]]]];
     if($serverIp&&filter_var($serverIp,FILTER_VALIDATE_IP,FILTER_FLAG_IPV4))$sets[]=['name'=>$d,'type'=>'A','ttl'=>3600,'records'=>[['content'=>$serverIp,'disabled'=>false]]];return$sets;
 }
-/* Domain search and sales only show once eNom is connected and turned on. */
+/* Domain search and sales only show once a registrar is connected and turned on. */
 function hudson_domains_enabled(): bool
 {
-    static $enabled=null;
-    if($enabled===null)try{$enabled=(bool)hudson_database()->query('SELECT active FROM domain_provider_settings WHERE id=1')->fetchColumn();}catch(Throwable $exception){$enabled=false;}
-    return$enabled;
+    return hudson_registrar_for_new()!=='';
 }
 
-/* Nameservers for a new registration: yours from Settings, or the registrar's own. */
-function hudson_domain_nameserver_payload(): array
+/* Nameservers for a new registration: yours from Settings, or none for the registrar's own. */
+function hudson_domain_new_nameservers(string $provider): array
 {
     $nameservers=hudson_nameservers();
-    $useDefault=(bool)hudson_database()->query('SELECT use_default_nameservers FROM domain_provider_settings WHERE id=1')->fetchColumn();
-    return$useDefault||count($nameservers)<2?['UseDNS'=>'default']:['NS1'=>$nameservers[0],'NS2'=>$nameservers[1]];
+    return!empty(hudson_registrar_rows()[$provider]['use_default_nameservers'])||count($nameservers)<2?[]:$nameservers;
 }
 
 function hudson_dns_provider(): HudsonBilling\Services\Contracts\DnsProvider
@@ -91,9 +88,7 @@ function hudson_domain_audit(int $domainId,?int $actorId,string $role,string $ac
 {
     $redact=static function(mixed$v):mixed{if(!is_array($v))return$v;foreach($v as$k=>$x)$v[$k]=preg_match('/token|secret|password|authorization|epp/i',(string)$k)?'[REDACTED]':$x;return$v;};$s=hudson_database()->prepare('INSERT INTO domain_change_history(domain_id,actor_user_id,actor_role,action,previous_value,new_value,provider,provider_request_id,result,failure_reason) VALUES(?,?,?,?,?,?,?,?,?,?)');$s->execute([$domainId,$actorId,$role,$action,json_encode($redact($old)),json_encode($redact($new)),$provider,$requestId,$result,$failure]);
 }
-function hudson_domain_settings_defaults(): array{return['active'=>false,'username'=>'','token_saved'=>false,'test_mode'=>false,'disable_irtp'=>false,'use_default_nameservers'=>false,'never_send_privacy'=>false,'require_admin_approval'=>true];}
 function hudson_domain_registration_ready(array $order): bool { return ($order['status']??'')==='pending_admin_approval'&&($order['payment_status']??'')==='paid'&&!empty($order['admin_approved']); }
-function hudson_domain_enom_payload(array $input): array { $privacy=false;foreach(array_keys($input)as$key)if(preg_match('/privacy|whoisguard|idprotect/i',(string)$key)){$privacy=$privacy||in_array(strtolower((string)$input[$key]),['1','true','yes','on','enable','enabled'],true);unset($input[$key]);}if($privacy)$input['IDProtect']='on';return$input; }
 function hudson_domain_payment_failure_state(int $attempt,DateTimeImmutable $now): array { return $attempt<2?['status'=>'pending_payment','retry_at'=>$now->modify('+5 days')->format('Y-m-d H:i:s'),'dns_action'=>'none','registrar_action'=>'none']:['status'=>'past_due','retry_at'=>null,'dns_action'=>'none','registrar_action'=>'none']; }
 function hudson_domain_secret_key(): string
 {

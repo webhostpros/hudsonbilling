@@ -28,7 +28,7 @@ To update by hand, back up your files and database, upload the new files over th
 
 ## Connections
 
-All optional, and set up in the admin area: HudsonPanel for hosting accounts, Virtualizor for VPS servers, eNom for domains, PowerDNS for DNS, and Telnyx or Twilio for text messages. Without them you can still take orders and set services up yourself.
+All optional, and set up in the admin area: HudsonPanel for hosting accounts, Virtualizor for VPS servers, eNom or Dynadot for domains, PowerDNS for DNS, and Telnyx or Twilio for text messages. Without them you can still take orders and set services up yourself.
 
 ## Keep safe
 

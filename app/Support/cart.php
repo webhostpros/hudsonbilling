@@ -302,7 +302,7 @@ function hudson_cart_checkout_create(int $userId, array $billing = []): int
             if ($kind === 'transfer' && $auth === '') throw new RuntimeException('Enter the transfer key for ' . $domain . '.');
             if ($kind === 'registration') {
                 $registrar ??= hudson_domain_registrar();
-                if (!hudson_domain_is_available($registrar->checkAvailability($domain))) throw new RuntimeException($domain . ' is no longer available.');
+                if (!$registrar->isAvailable($domain)) throw new RuntimeException($domain . ' is no longer available.');
             }
             $price = (float) $prices[$tld][$kind . '_price'];
             $privacy = !empty($item['privacy']) && $tld !== 'us';
@@ -384,8 +384,8 @@ function hudson_cart_attach_domain(int $orderId, int $userId, array $row, ?array
 {
     $db = hudson_database();
     $transfer = $row['kind'] === 'transfer';
-    $db->prepare("INSERT INTO domains(user_id,domain_name,registration_relationship,registrar_provider,registration_status,dns_status,payment_status,privacy_selected,privacy_billing_status)VALUES(?,?,?,'enom',?,'pending_delegation','pending',?,?) ON DUPLICATE KEY UPDATE id=LAST_INSERT_ID(id)")
-        ->execute([$userId, $row['domain'], $transfer ? 'transferred' : 'registered', $transfer ? 'transferring' : 'pending_admin_approval', $row['privacy'] ? 1 : 0, $row['privacy'] ? 'pending' : 'not_selected']);
+    $db->prepare("INSERT INTO domains(user_id,domain_name,registration_relationship,registrar_provider,registration_status,dns_status,payment_status,privacy_selected,privacy_billing_status)VALUES(?,?,?,?,?,'pending_delegation','pending',?,?) ON DUPLICATE KEY UPDATE id=LAST_INSERT_ID(id)")
+        ->execute([$userId, $row['domain'], $transfer ? 'transferred' : 'registered', hudson_registrar_for_new(), $transfer ? 'transferring' : 'pending_admin_approval', $row['privacy'] ? 1 : 0, $row['privacy'] ? 'pending' : 'not_selected']);
     $domainId = (int) $db->lastInsertId();
     $owner = $db->prepare('SELECT user_id FROM domains WHERE id=?');
     $owner->execute([$domainId]);

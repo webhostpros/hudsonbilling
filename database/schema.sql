@@ -239,6 +239,7 @@ CREATE TABLE `domain_provider_settings` (
   `active` tinyint(1) NOT NULL DEFAULT 0,
   `username` varchar(190) DEFAULT NULL,
   `encrypted_token` text DEFAULT NULL,
+  `encrypted_secret` text DEFAULT NULL,
   `test_mode` tinyint(1) NOT NULL DEFAULT 0,
   `disable_irtp` tinyint(1) NOT NULL DEFAULT 0,
   `use_default_nameservers` tinyint(1) NOT NULL DEFAULT 0,

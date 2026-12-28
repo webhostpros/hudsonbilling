@@ -5,6 +5,7 @@ $activeDns = count(array_filter($adminDomains, static fn(array $domain): bool =>
 <div class="admin-heading domain-admin-heading">
   <div><h1>Domains</h1></div>
 </div>
+<?php if (!empty($_SESSION['domain_note'])): ?><div class="form-status error"><?= hudson_escape((string) $_SESSION['domain_note']) ?></div><?php unset($_SESSION['domain_note']); endif; ?>
 
 <div class="metric-grid domain-admin-metrics">
   <article><span>Managed domains</span><strong><?= count($adminDomains) ?></strong></article>
@@ -20,7 +21,7 @@ $activeDns = count(array_filter($adminDomains, static fn(array $domain): bool =>
       <?php if (!$adminDomains): ?><tr><td colspan="6">No domain records yet.</td></tr><?php endif; ?>
       <?php foreach ($adminDomains as $domain): ?>
         <tr>
-          <td><strong><?= hudson_escape($domain['domain_name']) ?></strong><span><?= hudson_escape($domain['registration_relationship']) ?></span></td>
+          <td><strong><?= hudson_escape($domain['domain_name']) ?></strong><span><?= hudson_escape($domain['registration_relationship']) ?><?= $domain['registration_relationship'] !== 'external' && $domain['registrar_provider'] ? ' · ' . hudson_escape(hudson_registrar_label((string) $domain['registrar_provider'])) : '' ?></span></td>
           <td><?= hudson_escape($domain['first_name'] . ' ' . $domain['last_name']) ?><span><?= hudson_escape($domain['email']) ?></span></td>
           <td><?= hudson_escape(str_replace('_', ' ', $domain['registration_status'])) ?><span><?= hudson_escape($domain['payment_status']) ?></span></td>
           <td><?= hudson_escape(str_replace('_', ' ', $domain['dns_status'])) ?></td>
@@ -35,7 +36,7 @@ $activeDns = count(array_filter($adminDomains, static fn(array $domain): bool =>
 <details class="admin-card domain-admin-accordion">
   <summary><span>Paid domain approvals</span><strong><?= count($pendingOrders) ?></strong><i class="fa-solid fa-chevron-down" aria-hidden="true"></i></summary>
   <div class="domain-admin-accordion-body">
-    <?php if (!$pendingOrders): ?><p>No paid domain approvals are waiting.</p><?php else: ?><div class="domain-request-list"><?php foreach ($pendingOrders as $order): ?><div class="domain-request-row"><div><strong><?= hudson_escape($order['domain_name']) ?></strong><span><?= hudson_escape(ucfirst($order['order_type']) . ' · ' . $order['first_name'] . ' ' . $order['last_name'] . ' · ' . $order['email']) ?></span></div><form method="post" onsubmit="return confirm('Submit this paid domain order to live eNom?')"><?= hudson_csrf_field() ?><input type="hidden" name="action" value="approve_domain_order"><input type="hidden" name="domain_order_id" value="<?= (int) $order['id'] ?>"><button class="button" type="submit">Approve and submit</button></form></div><?php endforeach; ?></div><?php endif; ?>
+    <?php if (!$pendingOrders): ?><p>No paid domain approvals are waiting.</p><?php else: ?><div class="domain-request-list"><?php foreach ($pendingOrders as $order): ?><div class="domain-request-row"><div><strong><?= hudson_escape($order['domain_name']) ?></strong><span><?= hudson_escape(ucfirst($order['order_type']) . ' · ' . $order['first_name'] . ' ' . $order['last_name'] . ' · ' . $order['email']) ?></span></div><form method="post" onsubmit="return confirm('Send this paid order to the registrar? It will be charged to your registrar account.')"><?= hudson_csrf_field() ?><input type="hidden" name="action" value="approve_domain_order"><input type="hidden" name="domain_order_id" value="<?= (int) $order['id'] ?>"><button class="button" type="submit">Approve and submit</button></form></div><?php endforeach; ?></div><?php endif; ?>
   </div>
 </details>
 
