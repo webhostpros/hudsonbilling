@@ -21,10 +21,10 @@ function hudson_addon_price_column(array $addon,int $serviceMonths): string
 {
     return hudson_billing_require_available_term($addon,hudson_addon_billing_months($addon,$serviceMonths));
 }
-function hudson_addon_attach_order(int $orderId,int $serviceOrderId,array $addon,int $months): void
+function hudson_addon_attach_order(int $orderId,int $serviceOrderId,array $addon,int $months,?float $renewalPrice=null): void
 {
     $mode=($addon['billing_mode']??'recurring')==='one_time'?'one_time':'recurring';
-    hudson_database()->prepare('INSERT INTO service_order_addons(order_id,service_order_id,addon_id,billing_term_months,billing_mode)VALUES(?,?,?,?,?)')->execute([$orderId,$serviceOrderId,(int)$addon['id'],hudson_addon_billing_months($addon,$months),$mode]);
+    hudson_database()->prepare('INSERT INTO service_order_addons(order_id,service_order_id,addon_id,billing_term_months,billing_mode,renewal_price)VALUES(?,?,?,?,?,?)')->execute([$orderId,$serviceOrderId,(int)$addon['id'],hudson_addon_billing_months($addon,$months),$mode,$mode==='recurring'?$renewalPrice:null]);
 }
 
 function hudson_addon_slug(string $name): string
@@ -78,6 +78,9 @@ function hudson_addon_save(array $input): int
             if (!$query->rowCount() && !(bool) $database->query('SELECT id FROM service_addons WHERE id=' . $id)->fetchColumn()) throw new RuntimeException('That addon was not found.');
         } else {
             $slug = hudson_addon_slug($name);
+            $taken = $database->prepare('SELECT 1 FROM service_addons WHERE slug=?');
+            $taken->execute([$slug]);
+            if ($taken->fetchColumn()) $slug = substr($slug, 0, 72) . '-' . bin2hex(random_bytes(3));
             $query = $database->prepare('INSERT INTO service_addons(slug,name,description,monthly_price,monthly_enabled,annual_price,annual_enabled,two_year_price,two_year_enabled,three_year_price,three_year_enabled,four_year_price,four_year_enabled,five_year_price,five_year_enabled,active,billing_mode,sort_order) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,(SELECT COALESCE(MAX(a.sort_order),0)+10 FROM service_addons a))');
             $values=[];foreach($prices as$key=>$price){$values[]=$price;$values[]=$flags[str_replace('_price','_enabled',$key)];}
             $query->execute([$slug,$name,$description,...$values,$active,$mode]);

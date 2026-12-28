@@ -1,0 +1,13 @@
+<?php
+declare(strict_types=1);
+$renewalDue = (string) ($serviceDetail['next_due_date'] ?? '');
+$renewalTotal = array_sum(array_column(hudson_renewal_lines($serviceDetail), 'price'));
+$planPrice = (float) $serviceDetail[hudson_billing_price_column((int) $serviceDetail['billing_term_months'])];
+$recurring = $serviceDetail['billing_mode'] === 'recurring';
+?>
+<section class="admin-card client-detail-card full service-policy-card"><form method="post" class="portal-form"><?= hudson_csrf_field() ?><input type="hidden" name="action" value="save_service_admin_settings"><input type="hidden" name="id" value="<?= (int) $client['id'] ?>"><input type="hidden" name="service_order_id" value="<?= (int) $serviceDetail['id'] ?>">
+  <?php if ($recurring): ?><div class="form-field"><label for="renewal_price">Renewal price</label><input id="renewal_price" name="renewal_price" inputmode="decimal" value="<?= $serviceDetail['renewal_price'] === null ? '' : hudson_escape((string) $serviceDetail['renewal_price']) ?>" placeholder="<?= hudson_escape(number_format($planPrice, 2, '.', '')) ?>"><small>Leave empty to use the plan’s price.<?php if ($renewalDue !== ''): ?> Next renewal: <?= hudson_escape(date('F j, Y', strtotime($renewalDue))) ?>, <?= hudson_escape(hudson_money($renewalTotal)) ?><?= $serviceDetail['addons'] ? ' with add-ons' : '' ?>.<?php endif ?></small></div><?php endif ?>
+  <div class="form-field"><label for="admin_notes">Private service notes</label><textarea id="admin_notes" name="admin_notes" rows="3" maxlength="10000"><?= hudson_escape((string) ($serviceDetail['admin_notes'] ?? '')) ?></textarea></div>
+  <div class="service-policy-options"><label><input type="checkbox" name="never_suspend" value="1" <?= !empty($serviceDetail['never_suspend']) ? 'checked' : '' ?>><span>Never suspend this service automatically for non-payment</span></label><label><input type="checkbox" data-auto-suspend-toggle <?= !empty($serviceDetail['auto_suspend_at']) ? 'checked' : '' ?>><span>Automatically suspend on a future date</span></label><input type="date" name="auto_suspend_at" aria-label="Suspend on" value="<?= !empty($serviceDetail['auto_suspend_at']) ? hudson_escape(date('Y-m-d', strtotime($serviceDetail['auto_suspend_at']))) : '' ?>" <?= empty($serviceDetail['auto_suspend_at']) ? 'disabled' : '' ?>></div>
+  <button class="button" type="submit">Save service settings</button></form></section>
+<script>(()=>{const toggle=document.querySelector('[data-auto-suspend-toggle]'),date=toggle?.closest('.service-policy-options')?.querySelector('[name="auto_suspend_at"]');if(toggle&&date)toggle.addEventListener('change',()=>{date.disabled=!toggle.checked;if(toggle.checked&&!date.value)date.focus()})})()</script>

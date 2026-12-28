@@ -15,7 +15,7 @@ function hudson_order_transition_allowed(string $from,string $to): bool
 function hudson_order_create(int $userId,array $items,string $status='pending_payment',string $paymentMethod='pay_later'): int
 {
     $db=hudson_database();$role=$db->prepare('SELECT role FROM users WHERE id=? LIMIT 1');$role->execute([$userId]);if($role->fetchColumn()!=='customer')throw new RuntimeException('Service plans can only belong to customer accounts.');
-    if(!in_array($status,['draft','pending_payment','pending_admin_approval','paid'],true)||!in_array($paymentMethod,['pay_later','paypal'],true))throw new InvalidArgumentException('Invalid starting order status.');$totals=hudson_order_totals($items);$db->beginTransaction();try{$number=hudson_order_number();$q=$db->prepare('INSERT INTO orders(order_number,user_id,status,currency,subtotal,total,payment_method)VALUES(?,?,?,?,?,?,?)');$q->execute([$number,$userId,$status,$totals['currency'],$totals['subtotal'],$totals['total'],$paymentMethod]);$orderId=(int)$db->lastInsertId();if(abs((float)$totals['total'])<0.0001)$db->prepare("UPDATE orders SET paid_at=NOW(),payment_provider='free',payment_reference=? WHERE id=?")->execute(['FREE-'.$orderId,$orderId]);$insert=$db->prepare('INSERT INTO order_items(order_id,product_type,product_reference,description,quantity,unit_price,line_total,status)VALUES(?,?,?,?,?,?,?,?)');foreach($totals['items']as$item)$insert->execute([$orderId,$item['product_type'],$item['product_reference'],$item['description'],$item['quantity'],$item['unit_price'],$item['line_total'],$status==='paid'?'ready':'pending']);$db->commit();return$orderId;}catch(Throwable$e){if($db->inTransaction())$db->rollBack();throw$e;}
+    if(!in_array($status,['draft','pending_payment','pending_admin_approval','paid'],true)||!in_array($paymentMethod,['pay_later','paypal'],true))throw new InvalidArgumentException('Invalid starting order status.');$totals=hudson_order_totals($items);$own=!$db->inTransaction();if($own)$db->beginTransaction();try{$number=hudson_order_number();$q=$db->prepare('INSERT INTO orders(order_number,user_id,status,currency,subtotal,total,payment_method)VALUES(?,?,?,?,?,?,?)');$q->execute([$number,$userId,$status,$totals['currency'],$totals['subtotal'],$totals['total'],$paymentMethod]);$orderId=(int)$db->lastInsertId();if(abs((float)$totals['total'])<0.0001)$db->prepare("UPDATE orders SET paid_at=NOW(),payment_provider='free',payment_reference=? WHERE id=?")->execute(['FREE-'.$orderId,$orderId]);$insert=$db->prepare('INSERT INTO order_items(order_id,product_type,product_reference,description,quantity,unit_price,line_total,status)VALUES(?,?,?,?,?,?,?,?)');foreach($totals['items']as$item)$insert->execute([$orderId,$item['product_type'],$item['product_reference'],$item['description'],$item['quantity'],$item['unit_price'],$item['line_total'],$status==='paid'?'ready':'pending']);if($own)$db->commit();return$orderId;}catch(Throwable$e){if($own&&$db->inTransaction())$db->rollBack();throw$e;}
 }
 function hudson_domain_order_connect(int $orderId,int $domainOrderId): void { hudson_database()->prepare('UPDATE domain_orders SET order_id=? WHERE id=? AND order_id IS NULL')->execute([$orderId,$domainOrderId]); }
 function hudson_orders_for_user(int $userId): array { $q=hudson_database()->prepare('SELECT o.*,COUNT(i.id) item_count,GROUP_CONCAT(i.description ORDER BY i.id SEPARATOR ", ") item_descriptions FROM orders o LEFT JOIN order_items i ON i.order_id=o.id WHERE o.user_id=? AND o.removed_at IS NULL GROUP BY o.id ORDER BY o.created_at DESC');$q->execute([$userId]);return$q->fetchAll(); }
@@ -49,7 +49,7 @@ function hudson_upcoming_service_charges_for_user(int $userId,int $days=30): arr
           AND o.status NOT IN('paid','pending_fulfillment','fulfilled','cancelled','refunded')
       ) ORDER BY so.next_due_date,so.id");
     $q->execute([$userId,$days]);$charges=[];
-    foreach($q->fetchAll()as$row){$row['next_invoice_date']=(string)$row['next_due_date'];$row['amount']=(float)$row[hudson_billing_price_column((int)$row['billing_term_months'])];if($row['amount']>=0.01)$charges[]=$row;}
+    foreach($q->fetchAll()as$row){$row['next_invoice_date']=(string)$row['next_due_date'];$row['amount']=array_sum(array_column(hudson_renewal_lines($row),'price'));if($row['amount']>=0.01)$charges[]=$row;}
     return$charges;
 }
 function hudson_pending_order_condition(string $alias='o'): string
@@ -112,9 +112,15 @@ function hudson_order_update_status(int $orderId,string $status,int $adminId,?st
     }catch(Throwable$e){if($db->inTransaction())$db->rollBack();throw$e;}
 }
 
+/* One activation at a time per order, so a double click can never create two accounts. */
 function hudson_order_activate(int $orderId,int $adminId): void
 {
     hudson_order_require_activation_admin($adminId);
+    hudson_with_lock('order_'.$orderId,60,static fn()=>hudson_order_activate_now($orderId,$adminId));
+}
+
+function hudson_order_activate_now(int $orderId,int $adminId): void
+{
     $db=hudson_database();$q=$db->prepare('SELECT o.user_id,o.status,o.total,o.paid_at,o.payment_reference,u.phone,u.email_verified_at,u.status AS customer_status FROM orders o INNER JOIN users u ON u.id=o.user_id WHERE o.id=? AND o.removed_at IS NULL LIMIT 1');$q->execute([$orderId]);$order=$q->fetch();
     if(!$order||!in_array((string)$order['status'],['pending_payment','pending_admin_approval','paid','pending_fulfillment'],true))throw new RuntimeException('That order is not awaiting activation.');
     // An unpaid order is never marked paid by activation alone. Record a real payment (with its reference) first, or wait for the customer to pay.

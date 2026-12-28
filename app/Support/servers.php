@@ -80,12 +80,12 @@ function hudson_external_server_json_request(string $url, array $headers, string
     return $data;
 }
 
-function hudson_virtualizor_api_request(array $server,string $action,array $post=[]): array
+function hudson_virtualizor_api_request(array $server,string $action,array $post=[],array $query=[]): array
 {
     if (($server['server_type']??'') !== 'virtualizor' || empty($server['api_key']) || empty($server['api_secret'])) throw new RuntimeException('A connected Virtualizor master is required.');
     $baseUrl=rtrim((string)$server['api_url'],'/');
     $endpoint=str_ends_with(strtolower((string)parse_url($baseUrl,PHP_URL_PATH)),'/index.php')?$baseUrl:$baseUrl.'/index.php';
-    $url=$endpoint.'?'.http_build_query(['act'=>$action,'api'=>'json','adminapikey'=>$server['api_key'],'adminapipass'=>$server['api_secret']]);
+    $url=$endpoint.'?'.http_build_query(['act'=>$action,'api'=>'json','adminapikey'=>$server['api_key'],'adminapipass'=>$server['api_secret']]+$query);
     $handle=curl_init($url);$options=[CURLOPT_RETURNTRANSFER=>true,CURLOPT_HTTPHEADER=>['Accept: application/json'],CURLOPT_CONNECTTIMEOUT=>8,CURLOPT_TIMEOUT=>180,CURLOPT_FOLLOWLOCATION=>false];
     if($post){$options[CURLOPT_POST]=true;$options[CURLOPT_POSTFIELDS]=http_build_query($post);}
     curl_setopt_array($handle,$options);$body=curl_exec($handle);$status=(int)curl_getinfo($handle,CURLINFO_RESPONSE_CODE);$error=curl_error($handle);curl_close($handle);
@@ -95,6 +95,18 @@ function hudson_virtualizor_api_request(array $server,string $action,array $post
     if(!is_array($data))throw new RuntimeException('Virtualizor returned a non-JSON response.');
     if(!empty($data['error']))throw new RuntimeException('Virtualizor rejected the request. Review the plan, template, IP pool, and node capacity.');
     return$data;
+}
+
+function hudson_virtualizor_set_suspended(array $server,string $vpsId,bool $suspended): void
+{
+    try {
+        $reply=hudson_virtualizor_api_request($server,'vs',[],[$suspended?'suspend':'unsuspend'=>$vpsId]);
+        if(!empty($reply['done']))return;
+    } catch (Throwable $exception) {}
+    // Nothing is wrong when the VPS is already the way we want it.
+    $list=hudson_virtualizor_api_request($server,'vs',['vpsid'=>$vpsId]);
+    foreach((array)($list['vs']??[])as$row)if((string)($row['vpsid']??'')===$vpsId&&isset($row['suspended'])&&(bool)(int)$row['suspended']===$suspended)return;
+    throw new RuntimeException('Virtualizor did not confirm that the VPS was '.($suspended?'suspended':'turned back on').'.');
 }
 
 function hudson_external_server_request(array $server): array
